@@ -49,20 +49,9 @@ private lemma coefficient_smooth : ContDiff ℝ ∞ coefficient := by
   have hc : ContDiff ℝ ∞ (fun z => I * (velocity z : ℂ)) :=
     contDiff_const.mul (ofRealCLM.contDiff.comp ha)
   have h₁ : ContDiff ℝ ∞ (fun _ : ℂ => (1 : ℂ)) := contDiff_const
-  have hu : ContDiff ℝ ∞ (fun r : ℝ => (1 + r ^ 2)⁻¹) :=
-    (contDiff_const.add (contDiff_id.pow 2)).inv (fun r => by positivity)
-  have hv : ContDiff ℝ ∞ (fun z => (((1 + velocity z ^ 2)⁻¹ : ℝ) : ℂ)) :=
-    ofRealCLM.contDiff.comp (hu.comp ha)
-  have he : coefficient = fun z => (1 + I * (velocity z : ℂ)) ^ 2 *
-      (((1 + velocity z ^ 2)⁻¹ : ℝ) : ℂ) := by
-    funext z
-    simp only [coefficient, ofReal_inv, ofReal_add, ofReal_one, ofReal_pow]
-    have hz : (1 : ℂ) + (velocity z : ℂ) ^ 2 ≠ 0 := by
-      exact_mod_cast (show (1 : ℝ) + velocity z ^ 2 ≠ 0 by positivity)
-    field_simp [denominator_ne_zero, hz]
-    linear_combination (1 + I * (velocity z : ℂ)) * (velocity z : ℂ) ^ 2 * I_sq
-  rw [he]
-  exact ((h₁.add hc).pow 2).mul hv
+  unfold coefficient
+  simpa only [div_eq_mul_inv] using
+    (h₁.add hc).mul ((h₁.sub hc).fun_inv (fun z => denominator_ne_zero (velocity z)))
 
 private lemma coefficient_norm (z : ℂ) : ‖coefficient z‖ ≤ 1 := by
   let a := velocity z
@@ -232,3 +221,4 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_341406.main) := by
   have ht := fun z => transport (hs z).1 (hs z).2
   exact (ht (point 1 (-2))).2
     (horizontal_derivative_zero (hf.differentiable (by simp)) (fun z => (ht z).1))
+
