@@ -22,12 +22,12 @@ theorem OMA.disproof : ¬ (type_of% @OeisA157237.conjecture) := by
     rintro ⟨hlt, hp, hmod⟩
     change 2 ^ x + 11 * 2 ^ y < 667623212539751 at hlt
     have hx' : x < 50 := by
-      by_contra! h
-      have := Nat.pow_le_pow_right (by decide : 0 < 2) h
+      rw [← Nat.pow_lt_pow_iff_right (by decide : 1 < 2)]
       omega
-    have hy' : y < 46 := (Nat.pow_lt_pow_iff_right (by decide : 1 < 2)).mp <|
-      Nat.lt_of_mul_lt_mul_left (a := 11)
-        (lt_of_lt_of_le (Nat.lt_of_add_left_lt hlt) (by decide : 667623212539751 ≤ 11 * 2 ^ 46))
+    have hy' : y < 46 := by
+      rw [← Nat.pow_lt_pow_iff_right (by decide : 1 < 2)]
+      have := Nat.lt_of_add_left_lt hlt
+      omega
     obtain ⟨h₁, h₂⟩ := certificate ⟨x, hx'⟩ ⟨y, hy'⟩
       (Finset.mem_Icc.mp hx).1 (Finset.mem_Icc.mp hy).1 hmod
     exact Nat.not_prime_of_dvd_of_lt (Nat.gcd_dvd_right _ _) h₁ h₂ hp
