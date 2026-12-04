@@ -10,29 +10,27 @@ namespace A100800Proof
 
 open OeisA100800 Nat Function Finset
 
-lemma sum_low (d h : ℕ) (hd : d < 10) : sumDigits (d + 10 * h) = d + sumDigits h := by
-  by_cases H : d ≠ 0 ∨ h ≠ 0
-  · rw [sumDigits, Nat.digits_add 10 (by decide) d h hd H]; rfl
-  · grind
-
 lemma sum_block (e h r : ℕ) (hr : r < 10 ^ e) :
     sumDigits (r + 10 ^ e * h) = sumDigits r + sumDigits h := by
-  induction e generalizing r with
-  | zero => simp_all [sumDigits]
-  | succ e ih =>
-    have hr' : r / 10 < 10 ^ e := (Nat.div_lt_iff_lt_mul (by decide)).2 (by simpa [pow_succ] using hr)
-    have hmod := Nat.mod_lt r (by decide : 0 < 10)
-    rw [show r + 10 ^ (e + 1) * h = r % 10 + 10 * (r / 10 + 10 ^ e * h) by
-      rw [mul_add, pow_succ', mul_assoc]; have := Nat.mod_add_div r 10; omega,
-      sum_low _ _ hmod, ih _ hr', ← Nat.add_assoc, ← sum_low _ _ hmod, Nat.mod_add_div]
+  by_cases hh : h = 0
+  · simp [hh, sumDigits]
+  have hl := (Nat.digits_length_le_iff (by decide : 1 < 10) r).mpr hr
+  have hs := Nat.digits_append_zeroes_append_digits (n := r) (m := h)
+    (k := e - (Nat.digits 10 r).length) (by decide : 1 < 10) (Nat.pos_of_ne_zero hh)
+  rw [Nat.add_sub_of_le hl] at hs
+  simp [sumDigits, ← hs]
+
+lemma sum_low (d h : ℕ) (hd : d < 10) : sumDigits (d + 10 * h) = d + sumDigits h := by
+  by_cases h0 : d ≠ 0 ∨ h ≠ 0
+  · simp only [sumDigits, Nat.digits_add 10 (by decide) d h hd h0, List.sum_cons]
+  · grind
 
 lemma sum_le (k x : ℕ) (hx : x < 10 ^ k) : sumDigits x ≤ 9 * k := by
-  induction k generalizing x with
-  | zero => simp_all [sumDigits]
-  | succ k ih =>
-    have := ih (x / 10) ((Nat.div_lt_iff_lt_mul (by decide)).2 (by simpa [pow_succ] using hx))
-    have := Nat.mod_lt x (by decide : 0 < 10)
-    rw [← Nat.mod_add_div x 10, sum_low _ _ this]; omega
+  have hb : 1 < (10 : ℕ) := by decide
+  have hs := List.sum_le_card_nsmul (Nat.digits 10 x) 9
+    (fun d hd => Nat.le_of_lt_succ (Nat.digits_lt_base hb hd))
+  simpa [sumDigits, nsmul_eq_mul, mul_comm] using
+    hs.trans (Nat.mul_le_mul_right 9 ((Nat.digits_length_le_iff hb x).mpr hx))
 
 lemma dvd_sum_iff {g x : ℕ} (hg : g ∣ 9) : g ∣ sumDigits x ↔ g ∣ x :=
   ((Nat.modEq_nine_digits_sum x).of_dvd hg).symm.dvd_iff (dvd_refl g)
@@ -127,8 +125,8 @@ lemma route_exit {n H b r u : ℕ} (hn : 0 < n) (hh : 0 < H) (hB : 9 * (H + b) <
   have ha : n.gcd 9 ∣ sumDigits z + 1 :=
     ((((Nat.modEq_nine_digits_sum z).symm.add h10.symm).of_dvd g9).dvd_iff (dvd_refl _)).2 hd
   have hc : n.gcd 9 ∣ z + 10 ^ b + sumDigits z + 9 * H + 1 := by
-    rw [show z + 10 ^ b + sumDigits z + 9 * H + 1 = z + 10 ^ b + (sumDigits z + 1) + 9 * H by ring]
-    exact dvd_add (dvd_add hd ha) (dvd_mul_of_dvd_left g9 _)
+    rw [add_right_comm _ (9 * H) 1, add_assoc (z + 10 ^ b)]
+    exact dvd_add (dvd_add hd ha) (dvd_mul_of_dvd_left g9 H)
   obtain ⟨v, hnv, h9v⟩ := Nat.chineseRemainder' (n := n) (m := 9)
     ((Nat.modEq_zero_iff_dvd.2 hc).trans (Nat.modEq_zero_iff_dvd.2 ud).symm)
   let w := v + 9 * n * u
@@ -154,17 +152,18 @@ lemma cover {n : ℕ} (hn : 0 < n) (k s b H : ℕ) (S : Finset (ℕ × ℕ)) (hc
     ∃ p, 0 < p ∧ sumDigits p = 9 * H ∧ p < 10 ^ (H + s) ∧
       ∀ w ∈ S, ∃ j, f^[j] (w.1 + 10 ^ b * p) ≡ w.2 + 10 ^ b * p [MOD n] := by
   classical
+  let g := n.gcd 9
   induction s generalizing b H S with
   | zero =>
     have h0 : S = ∅ := card_eq_zero.1 (by simpa [cap] using hc)
     have hp := nines_succ 0 H; simp only [zero_add, mul_one] at hp
     have : 1 < 10 ^ H := one_lt_pow₀ (by decide) (by omega)
-    exact ⟨nines 0 H, by omega, by rw [nines_sum]; simp [sumDigits], by simpa using (show nines 0 H < 10 ^ H by omega), by simp [h0]⟩
+    exact ⟨nines 0 H, by omega, by rw [nines_sum]; simp [sumDigits], by simpa using (by omega : nines 0 H < 10 ^ H), by simp [h0]⟩
   | succ s ih =>
     rw [Nat.mul_succ] at hh
     let z (w : ℕ × ℕ) := overshoot b (9 * H) w.1
     let fits (w : ℕ × ℕ) (t : ℕ) := z w + 10 ^ b + sumDigits (z w) + 9 * H + 1 ≡ w.2 + 9 * t [MOD n]
-    have exits (w) (hw : w ∈ S) : z w < 10 ^ b ∧ n.gcd 9 ∣ z w + 10 ^ b ∧ ∃ t < n, fits w t :=
+    have exits (w) (hw : w ∈ S) : z w < 10 ^ b ∧ g ∣ z w + 10 ^ b ∧ ∃ t < n, fits w t :=
       route_exit hn (by omega) hB (hg w hw).1 (hg w hw).2.1 (hg w hw).2.2
     let pick (w : ℕ × ℕ) := if hw : w ∈ S then Nat.find (exits w hw).2.2 else 0
     have picked (w) (hw : w ∈ S) : pick w < n ∧ fits w (pick w) := by grind
@@ -186,13 +185,12 @@ lemma cover {n : ℕ} (hn : 0 < n) (k s b H : ℕ) (S : Finset (ℕ × ℕ)) (hc
     let move (w : ℕ × ℕ) := (z w + 10 ^ b + lowGap b t, w.2 + lowGap b t)
     let U := (S.filter fun w => pick w ≠ t).image move
     have h10t : 0 < 10 ^ t := by positivity
-    have hUg (w) (hw : w ∈ U) : w.1 < 10 ^ (b + (t + 1)) ∧ n.gcd 9 ∣ w.1 ∧ n.gcd 9 ∣ w.2 := by
+    have hUg (w) (hw : w ∈ U) : w.1 < 10 ^ (b + (t + 1)) ∧ g ∣ w.1 ∧ g ∣ w.2 := by
       obtain ⟨v, hv, rfl⟩ := mem_image.1 hw
-      have hvS := (mem_filter.1 hv).1; have eg := exits v hvS
-      have hgap : 9 ∣ lowGap b t := by
-        obtain ⟨j, hj⟩ := (Nat.modEq_iff_exists_eq_add (Nat.one_le_pow t 10 (by decide))).1
-          (by simpa using (show 10 ≡ 1 [MOD 9] by decide).pow t : 10 ^ t ≡ 1 [MOD 9]).symm
-        exact dvd_mul_of_dvd_right ⟨j, by omega⟩ _
+      have hvS := (mem_filter.1 hv).1
+      have eg := exits v hvS
+      have hgap : 9 ∣ lowGap b t :=
+        dvd_mul_of_dvd_right (Nat.sub_one_dvd_pow_sub_one 10 t) _
       have gd := (Nat.gcd_dvd_right n 9).trans hgap
       refine ⟨?_, dvd_add eg.2.1 gd, dvd_add (hg v hvS).2.2 gd⟩
       have := Nat.le_mul_of_pos_right (10 ^ b) h10t
@@ -205,7 +203,7 @@ lemma cover {n : ℕ} (hn : 0 < n) (k s b H : ℕ) (S : Finset (ℕ × ℕ)) (hc
       unfold prefixUp; rw [nines_sum, show 10 * q = 10 ^ 1 * q by ring, hsh, hqw]; omega
     have hpshort : prefixUp t q < 10 ^ (H + (s + 1)) := by
       rw [show H + (s + 1) = (t + 1) + (H - t + s) by omega, pow_add, prefix_eq]
-      have hx := Nat.mul_le_mul_left (10 ^ (t + 1)) (show q + 1 ≤ 10 ^ (H - t + s) by omega)
+      have hx := Nat.mul_le_mul_left (10 ^ (t + 1)) (Nat.succ_le_of_lt hql)
       grind
     refine ⟨prefixUp t q, by rw [prefix_eq]; positivity, hpw, hpshort, fun w hw => ?_⟩
     have F := over_correct b (9 * H) w.1 (by omega)
@@ -229,10 +227,13 @@ lemma cover {n : ℕ} (hn : 0 < n) (k s b H : ℕ) (S : Finset (ℕ × ℕ)) (hc
         rw [prefix_eq, pow_add]; dsimp [lowGap]; ring]
       simpa only [move, Nat.add_assoc] using hi
 
-theorem main : type_of% @OeisA100800.conjecture := by
+end A100800Proof
+
+open A100800Proof OeisA100800 Nat Function Finset in
+theorem OMA.solution : type_of% @OeisA100800.conjecture := by
   classical
   intro n hn0
-  have hn : 0 < n := Nat.pos_of_ne_zero hn0
+  have hn := Nat.pos_of_ne_zero hn0
   let k := 100 * (n + 1) ^ 2; let s := n * k + n * k; let H := n * s + 1
   let b := H + s + n + 2; let E := 9 * (b + (H + s))
   have large : 20 * b < 10 ^ b := (show ∀ x, 2 ≤ x → 20 * x < 10 ^ x from fun x hx => by
@@ -242,10 +243,11 @@ theorem main : type_of% @OeisA100800.conjecture := by
     change (E + 1) * (n + 1) ≤ s + (s - n * k) * k
     rw [show s - n * k = n * k by dsimp [s]; omega]
     grind
-  let S := (range (E + 1) ×ˢ range (n + 1)).filter fun w => n.gcd 9 ∣ w.1 ∧ n.gcd 9 ∣ w.2
-  have Hcard : S.card ≤ cap n k s := (card_filter_le ..).trans (by simpa using hc)
-  have Hgood (w) (hw : w ∈ S) : w.1 < 10 ^ b ∧ n.gcd 9 ∣ w.1 ∧ n.gcd 9 ∣ w.2 := by grind
-  obtain ⟨p, hp, hpw, hpl, allp⟩ := cover hn k s b H S Hcard (by dsimp [H]; omega)
+  let g := n.gcd 9
+  let S := (range (E + 1) ×ˢ range (n + 1)).filter fun w => g ∣ w.1 ∧ g ∣ w.2
+  have Hgood (w) (hw : w ∈ S) : w.1 < 10 ^ b ∧ g ∣ w.1 ∧ g ∣ w.2 := by grind
+  obtain ⟨p, hp, hpw, hpl, allp⟩ := cover hn k s b H S
+    ((card_filter_le ..).trans (by simpa using hc)) (by dsimp [H]; omega)
     (by dsimp [b] at large ⊢; omega) Hgood
   let A := 10 ^ b * p
   have hnA : n < A := lt_of_lt_of_le (by dsimp [b] at large ⊢; omega) (Nat.le_mul_of_pos_right _ hp)
@@ -273,30 +275,21 @@ theorem main : type_of% @OeisA100800.conjecture := by
       have := sum_le _ _ hx'
       rw [iterate_succ_apply', f] at hj; dsimp [E] at *; omega
     have g9 := Nat.gcd_dvd_right n 9; have gn := Nat.gcd_dvd_left n 9
-    have gA : n.gcd 9 ∣ A := dvd_mul_of_dvd_right
+    have gA : g ∣ A := dvd_mul_of_dvd_right
       ((dvd_sum_iff g9).1 (by rw [hpw]; exact dvd_mul_of_dvd_left g9 _)) _
-    have hmod9 : ∀ t, f^[t] n ≡ 2 ^ t * n [MOD 9] := fun t => by
+    have hdvd (t : ℕ) : g ∣ f^[t] n := by
       induction t with
-      | zero => simp [Nat.ModEq]
-      | succ t ih =>
-        rw [iterate_succ_apply', pow_succ']
-        have hf : f (f^[t] n) ≡ 2 * f^[t] n [MOD 9] := by
-          simpa only [f, sumDigits, two_mul] using (Nat.modEq_nine_digits_sum _).symm.add_left _
-        simpa only [mul_assoc] using hf.trans (ih.mul_left 2)
-    have gr : n.gcd 9 ∣ r := (Nat.dvd_add_iff_left gA).2 <| hj ▸
-      (((hmod9 (j + 1)).of_dvd g9).dvd_iff (dvd_refl _)).2 (dvd_mul_of_dvd_right gn _)
+      | zero => exact gn
+      | succ t ih => rw [iterate_succ_apply', f]; exact dvd_add ih ((dvd_sum_iff g9).2 ih)
+    have gr := (Nat.dvd_add_iff_left gA).2 (hj ▸ hdvd (j + 1))
     let u := n - A % n
-    have gu : n.gcd 9 ∣ u := Nat.dvd_sub gn ((Nat.dvd_mod_iff gn).2 gA)
+    have gu := Nat.dvd_sub gn ((Nat.dvd_mod_iff gn).2 gA)
     have hu : n ∣ u + A := ⟨A / n + 1, by
       have := Nat.mod_add_div A n; have := Nat.mod_lt A hn; dsimp [u]; rw [Nat.mul_succ]; omega⟩
-    have hru : (r, u) ∈ S := mem_filter.2 ⟨mem_product.2 ⟨mem_range.2 (by omega), mem_range.2 (by dsimp [u]; omega)⟩, gr, gu⟩
+    have hru : (r, u) ∈ S := by grind
     obtain ⟨i, hi'⟩ := allp (r, u) hru
     have hret : ∃ t, n ∣ f^[t + 1] n := ⟨i + j, by
       rw [Nat.add_assoc, iterate_add_apply, hj]
       exact Nat.modEq_zero_iff_dvd.1 (hi'.trans (Nat.modEq_zero_iff_dvd.2 hu))⟩
     unfold a; dsimp only; rw [dif_pos hret]
     have := hgrow (Nat.find hret + 1); omega
-
-end A100800Proof
-
-theorem OMA.solution : type_of% @OeisA100800.conjecture := A100800Proof.main
